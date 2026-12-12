@@ -249,7 +249,7 @@ class Engine:
         a = [str(YTDLP), "--newline", "--no-colors", "--ignore-config",
              "--retries", "15", "--fragment-retries", "15", "--extractor-retries", "5",
              "--file-access-retries", "10", "--concurrent-fragments", "4",
-             "--windows-filenames", "--no-mtime", "--embed-metadata", "--no-overwrites",
+             "--windows-filenames", "--no-mtime", "--no-playlist", "--embed-metadata", "--no-overwrites",
              "--progress-template", "download:@@ %(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s",
              "--print", "after_move:@@FILE %(filepath)s"]
         ff = find_ffmpeg()
@@ -275,9 +275,12 @@ class Engine:
     def run(self, args):
         """Lance yt-dlp, renvoie (code, derniere_erreur, fichiers)."""
         files, last_err = [], ""
-        self.proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                     creationflags=NO_WINDOW, env=env(), text=True,
-                                     encoding="utf-8", errors="replace", bufsize=1)
+        try:
+            self.proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                         creationflags=NO_WINDOW, env=env(), text=True,
+                                         encoding="utf-8", errors="replace", bufsize=1)
+        except OSError:
+            return 1, "ERROR: moteur introuvable", []
         with open(LOG_FILE, "a", encoding="utf-8") as lf:
             for line in self.proc.stdout:
                 line = line.rstrip()
@@ -310,7 +313,8 @@ class Engine:
     def download(self, url, fmt, out, extra_args=None, out_tmpl=None, label=None, need_file=False, quiet=False):
         """1er essai normal, 2e essai (erreurs reseau passageres), puis si le site
         demande une connexion : essais avec la session de chaque navigateur."""
-        tmpl = out_tmpl or "%(playlist_title&{}/|)s%(title).180B.%(ext)s"
+        # titre seul -> directement dans le dossier ; playlist / album -> sous-dossier a son nom
+        tmpl = out_tmpl or "%(playlist_title|.).100B/%(title).180B.%(ext)s"
         base = self.base_args(fmt) + ["-P", out, "-o", tmpl] + (extra_args or [])
         attempts = [[], []] + [["--cookies-from-browser", b] for b in BROWSERS]
         err = ""
@@ -410,8 +414,8 @@ def humanize(err):
         return "Lien non reconnu. Copie le lien directement depuis la barre d'adresse ou le bouton Partager."
     if "drm" in e:
         return "Ce contenu est protege (DRM) et ne peut pas etre telecharge."
-    if "ffmpeg" in e:
-        return "ffmpeg est introuvable : relance installer.bat."
+    if "ffmpeg" in e or "moteur introuvable" in e:
+        return "Il manque des fichiers de l'appli : reinstalle-la avec le Setup."
     if not err:
         return "Erreur inconnue (details dans dernier_telechargement.log)."
     return err.replace("ERROR: ", "")
