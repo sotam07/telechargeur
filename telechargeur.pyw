@@ -88,6 +88,7 @@ class App(Base):
         self.after(80, self.pump)
         self.protocol("WM_DELETE_WINDOW", self.on_close)
         self.after(500, self.ensure_shown)
+        self.after(1500, self.ensure_shown)
 
     def ensure_shown(self):
         if self.state() in ("iconic", "withdrawn"):
@@ -123,10 +124,27 @@ class App(Base):
         self.hint = ctk.CTkLabel(box, text="Colle tes liens ici (un par ligne)   ou glisse une video pour la convertir en audio",
                                  font=(FONT, 12), text_color=MUTED)
         self.hint.place(x=20, y=16)
-        self.hint.bind("<Button-1>", lambda e: self.urls.focus_set())
+        tb = self.urls._textbox
+        # curseur bien visible (sinon noir sur fond sombre : on croit qu'on ne peut pas ecrire)
+        tb.configure(insertbackground=TXT, insertwidth=2, selectbackground=ACC, selectforeground="white",
+                     undo=True)
+        self.hint.bind("<Button-1>", lambda e: self.focus_links())
         self.urls.bind("<KeyRelease>", lambda e: self.update_hint())
-        self.urls.bind("<FocusIn>", lambda e: self.update_hint())
+        tb.bind("<FocusIn>", lambda e: self.hint.place_forget(), add="+")
+        tb.bind("<FocusOut>", lambda e: self.update_hint(), add="+")
         self.urls.bind("<Control-Return>", lambda e: (self.start(), "break"))
+        # menu clic droit : Coller / Copier / Couper / Tout selectionner / Vider
+        self.menu = tk.Menu(self, tearoff=0, bg=CARD2, fg=TXT, activebackground=ACC, activeforeground="white",
+                            bd=0, font=(FONT, 11))
+        self.menu.add_command(label="Coller", command=self.paste_here)
+        self.menu.add_command(label="Copier", command=lambda: tb.event_generate("<<Copy>>"))
+        self.menu.add_command(label="Couper", command=lambda: tb.event_generate("<<Cut>>"))
+        self.menu.add_separator()
+        self.menu.add_command(label="Tout selectionner", command=lambda: tb.tag_add("sel", "1.0", "end-1c"))
+        self.menu.add_command(label="Vider", command=self.clear)
+        for w in (tb, self.hint):
+            for ev in (("<Button-2>", "<Control-Button-1>") if MAC else ("<Button-3>",)):
+                w.bind(ev, self.popup)
         tools = ctk.CTkFrame(box, fg_color="transparent")
         tools.pack(fill="x", padx=12, pady=(2, 10))
         self.pill(tools, "Coller", self.paste).pack(side="right")
@@ -215,10 +233,39 @@ class App(Base):
                              hover_color=LINE, text_color=TXT, font=(FONT, 12), width=10)
 
     def update_hint(self):
-        if self.urls.get("1.0", "end").strip():
+        if self.urls.get("1.0", "end").strip() or self.focus_get() == self.urls._textbox:
             self.hint.place_forget()
         else:
             self.hint.place(x=20, y=16)
+
+    def focus_links(self):
+        self.hint.place_forget()
+        self.urls._textbox.focus_set()
+        self.urls._textbox.mark_set("insert", "end-1c")
+
+    def popup(self, event):
+        self.focus_links()
+        tb = self.urls._textbox
+        has_sel = bool(tb.tag_ranges("sel"))
+        self.menu.entryconfigure("Copier", state="normal" if has_sel else "disabled")
+        self.menu.entryconfigure("Couper", state="normal" if has_sel else "disabled")
+        try:
+            self.menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            self.menu.grab_release()
+        return "break"
+
+    def paste_here(self):
+        """Colle a l'endroit du curseur (remplace la selection s'il y en a une)."""
+        try:
+            t = self.clipboard_get()
+        except tk.TclError:
+            return
+        tb = self.urls._textbox
+        if tb.tag_ranges("sel"):
+            tb.delete("sel.first", "sel.last")
+        tb.insert("insert", t.strip())
+        self.update_hint()
 
     def set_card(self, kind, title, sub="", show=False):
         col, bg = {"idle": (MUTED, CARD), "run": (RUN, RUN_BG), "ok": (OK, OK_BG), "err": (ERR, ERR_BG)}[kind]
