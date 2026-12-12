@@ -1,0 +1,12 @@
+venv/
+bin/
+build/
+dist/
+dist_setup/
+dl/
+__pycache__/
+*.spec
+config.json
+*.log
+installer.bat
+raccourcis.py

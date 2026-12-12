@@ -1,0 +1,19 @@
+TELECHARGEUR - Windows
+======================
+
+1. Double-clique sur "Setup Telechargeur.exe".
+
+2. Si Windows affiche "Windows a protege votre ordinateur" (normal : l'appli n'est pas
+   signee par un certificat payant) : clique sur "Informations complementaires",
+   puis sur "Executer quand meme".
+
+3. L'installation est rapide et ne demande pas de mot de passe administrateur.
+   Un raccourci "Telechargeur" est cree sur le Bureau et dans le menu Demarrer.
+   Pour l'epingler a la barre des taches : clic droit sur le raccourci > Epingler a la barre des taches.
+
+4. Utilisation : colle un lien (YouTube, SoundCloud, Spotify, Apple Music, Instagram, TikTok),
+   choisis WAV / MP3 / MP4 et la qualite, clique sur Telecharger.
+   Les fichiers arrivent dans ton dossier Telechargements.
+   Tu peux aussi glisser une video dans la fenetre pour la convertir en audio.
+
+Desinstaller : Parametres Windows > Applications > Telechargeur > Desinstaller.

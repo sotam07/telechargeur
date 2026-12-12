@@ -1,0 +1,23 @@
+TELECHARGEUR - Mac
+==================
+
+1. Choisis le bon fichier :
+   - Mac avec puce Apple (M1, M2, M3, M4...)  ->  Telechargeur Mac (Apple Silicon).dmg
+   - Mac plus ancien avec processeur Intel     ->  Telechargeur Mac (Intel).dmg
+   (Pour savoir :  menu Pomme > A propos de ce Mac > "Puce" = Apple, "Processeur" = Intel)
+
+2. Ouvre le .dmg, puis glisse "Telechargeur" sur le dossier "Applications".
+
+3. Premiere ouverture (une seule fois) :
+   macOS bloque les applis qui ne viennent pas de l'App Store d'un developpeur paye.
+   - Ouvre Telechargeur depuis Applications : un message dit qu'il ne peut pas etre ouvert -> clique "OK" / "Terminé".
+   - Va dans  Reglages Systeme > Confidentialite et securite , descends en bas :
+     a cote de "Telechargeur a ete bloque", clique "Ouvrir quand meme", puis confirme.
+   Si macOS dit que l'app "est endommagee" : ouvre l'app Terminal et colle cette ligne, puis Entree :
+       xattr -cr /Applications/Telechargeur.app
+   puis rouvre Telechargeur.
+
+4. Utilisation : colle un lien (YouTube, SoundCloud, Spotify, Apple Music, Instagram, TikTok),
+   choisis WAV / MP3 / MP4 et la qualite, clique sur Telecharger.
+   Les fichiers arrivent dans ton dossier Telechargements.
+   Tu peux aussi glisser une video dans la fenetre pour la convertir en audio.

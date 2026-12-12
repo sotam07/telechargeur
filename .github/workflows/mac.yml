@@ -1,0 +1,81 @@
+name: Mac
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest       # Apple Silicon (M1, M2, M3, M4...)
+            arch: arm64
+            deno: aarch64-apple-darwin
+            label: Apple Silicon
+          - runner: macos-15-intel     # anciens Mac Intel
+            arch: amd64
+            deno: x86_64-apple-darwin
+            label: Intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependances Python
+        run: pip install customtkinter tkinterdnd2 pyinstaller pillow
+
+      - name: Outils (yt-dlp, ffmpeg, ffprobe, deno)
+        run: |
+          set -e
+          mkdir -p bin dl
+          curl -fsSL -o bin/yt-dlp https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/latest/download/yt-dlp_macos
+          curl -fsSL -o dl/deno.zip https://github.com/denoland/deno/releases/latest/download/deno-${{ matrix.deno }}.zip
+          curl -fsSL -o dl/ffmpeg.zip https://ffmpeg.martin-riedl.de/redirect/latest/macos/${{ matrix.arch }}/release/ffmpeg.zip
+          curl -fsSL -o dl/ffprobe.zip https://ffmpeg.martin-riedl.de/redirect/latest/macos/${{ matrix.arch }}/release/ffprobe.zip
+          for z in dl/*.zip; do unzip -o -q "$z" -d bin; done
+          chmod +x bin/*
+          xattr -cr bin || true
+          ls -la bin
+          file bin/*
+          bin/yt-dlp --version
+          bin/ffmpeg -version | head -1
+          bin/ffprobe -version | head -1
+          bin/deno --version | head -1
+
+      - name: Icone
+        run: python -c "from PIL import Image; Image.open('icone.ico').save('icone.icns')"
+
+      - name: Application
+        run: |
+          set -e
+          pyinstaller --noconfirm --clean --windowed --name Telechargeur --icon icone.icns \
+            --osx-bundle-identifier com.prodbysotam.telechargeur \
+            --collect-data customtkinter --collect-all tkinterdnd2 telechargeur.pyw
+          APP=dist/Telechargeur.app
+          mkdir -p "$APP/Contents/Resources/bin"
+          cp bin/* "$APP/Contents/Resources/bin/"
+          chmod +x "$APP/Contents/Resources/bin/"*
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP" && echo "signature ad-hoc OK"
+
+      - name: Autotest de l'app fabriquee
+        run: dist/Telechargeur.app/Contents/MacOS/Telechargeur --selftest
+
+      - name: DMG
+        run: |
+          set -e
+          mkdir dmg
+          cp -R dist/Telechargeur.app dmg/
+          ln -s /Applications dmg/Applications
+          cp "LISEZ-MOI Mac.txt" dmg/
+          hdiutil create -volname "Telechargeur" -srcfolder dmg -ov -format UDZO "Telechargeur Mac (${{ matrix.label }}).dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Telechargeur-Mac-${{ matrix.arch }}
+          path: "Telechargeur Mac (${{ matrix.label }}).dmg"
