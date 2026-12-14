@@ -18,7 +18,7 @@ jobs:
             deno: x86_64-apple-darwin
             label: Intel
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -65,6 +65,31 @@ jobs:
 
       - name: Autotest de l'app fabriquee
         run: dist/Telechargeur.app/Contents/MacOS/Telechargeur --selftest
+
+      - name: Captures d'ecran de l'interface (lien colle, telechargement, fin)
+        if: contains(github.event.head_commit.message, '[tests]')
+        continue-on-error: true
+        run: |
+          mkdir -p tests_out
+          dist/Telechargeur.app/Contents/MacOS/Telechargeur --demo https://soundcloud.com/forss/flickermood &
+          PID=$!
+          sleep 4;  screencapture -x tests_out/1-ouverture.png
+          sleep 6;  screencapture -x tests_out/2-en-cours.png
+          sleep 35; screencapture -x tests_out/3-fin.png
+          kill $PID || true
+          ls -la ~/Downloads
+
+      - name: Tests 60 liens (10 par plateforme)
+        if: contains(github.event.head_commit.message, '[tests]')
+        continue-on-error: true
+        timeout-minutes: 75
+        run: python tests/run_links.py tests_out
+
+      - uses: actions/upload-artifact@v4
+        if: contains(github.event.head_commit.message, '[tests]')
+        with:
+          name: Tests-Mac-${{ matrix.arch }}
+          path: tests_out/
 
       - name: DMG
         run: |

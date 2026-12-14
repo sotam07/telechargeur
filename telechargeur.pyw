@@ -527,4 +527,8 @@ if __name__ == "__main__":
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
     except Exception:
         pass
-    App().mainloop()
+    app = App()
+    if "--demo" in sys.argv:  # captures d'ecran automatiques (fabrication Mac) : colle un lien et lance
+        url = sys.argv[sys.argv.index("--demo") + 1]
+        app.after(2500, lambda: (app.urls.insert("1.0", url), app.update_hint(), app.start()))
+    app.mainloop()
