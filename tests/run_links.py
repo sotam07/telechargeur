@@ -111,7 +111,8 @@ def main():
         good = len(e.files) >= expected and not problems
         r = dict(n=n, plateforme=l["p"], type=l["t"], format=l["f"], qualite=l.get("q") or "", ok=good, secondes=secs,
                  fichiers=files, erreur=err or "; ".join(problems), titres_lus=lu[0] if lu else None,
-                 nouvel_essai=sum("essai" in x for x in logs), url=l["u"])
+                 nouvel_essai=sum("essai" in x for x in logs), url=l["u"],
+                 brut=[x.strip()[:300] for x in logs if "ERROR" in x or "WARNING" in x][-4:])
         results.append(r)
         print(f"{'OK   ' if good else 'ECHEC'} {n:02d} {l['p']:<11} {l['t']:<34} {l['f']:<4} {secs:>4}s "
               f"{files[0]['video'] if files else ''} {r['erreur'][:120]}", flush=True)

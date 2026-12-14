@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-APP_VERSION = "2.0"
+APP_VERSION = "2.1"
 WIN = os.name == "nt"
 MAC = sys.platform == "darwin"
 EXE = ".exe" if WIN else ""
@@ -83,7 +83,7 @@ QUALITIES = {
     },
 }
 APP_ID = "prodbysotam.Telechargeur"
-AUTH_RE =re.compile(r"login|log in|sign in|cookies|private|rate.?limit|confirm you|\bage\b|age.restrict|not a bot|empty media|requested content is not available", re.I)
+AUTH_RE =re.compile(r"login|log in|sign in|cookies|private|rate.?limit|confirm you.?re not|confirm your age|\bage\b|age.restrict|not a bot|empty media|requested content is not available", re.I)
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 
@@ -246,7 +246,7 @@ class Engine:
 
     def base_args(self, fmt):
         quality = self.quality
-        a = [str(YTDLP), "--newline", "--no-colors", "--ignore-config",
+        a = [str(YTDLP), "--newline", "--no-colors", "--ignore-config", "--encoding", "utf-8",
              "--retries", "15", "--fragment-retries", "15", "--extractor-retries", "5",
              "--file-access-retries", "10", "--concurrent-fragments", "4",
              "--windows-filenames", "--no-mtime", "--no-playlist", "--embed-metadata", "--no-overwrites",
@@ -269,12 +269,14 @@ class Engine:
         else:
             # video + audio assembles SANS reencodage ; -S choisit la qualite
             # (si la resolution demandee n'existe pas, on prend la plus proche en dessous)
-            a += ["-f", "bv*+ba/b", "--merge-output-format", "mp4"] + (["-S", q] if q else [])
+            # --remux-video : une source sans image (SoundCloud...) donne quand meme un .mp4
+            a += ["-f", "bv*+ba/b", "--merge-output-format", "mp4", "--remux-video", "mp4"] + (["-S", q] if q else [])
         return a
 
     def run(self, args):
         """Lance yt-dlp, renvoie (code, derniere_erreur, fichiers)."""
         files, last_err = [], ""
+        self.n_errors = 0
         try:
             self.proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                          creationflags=NO_WINDOW, env=env(), text=True,
@@ -302,6 +304,7 @@ class Engine:
                         pass
                 elif line.startswith("ERROR"):
                     last_err = line
+                    self.n_errors += 1
                 elif line.startswith("[download] Downloading item"):
                     self.log("  " + line[11:], "dim")
                 elif "[ExtractAudio]" in line or "[Merger]" in line:
@@ -329,8 +332,10 @@ class Engine:
                 self.log("  Nouvel essai...", "dim")
             code, e, files = self.run(base + extra + ["--", url])
             if files or (code == 0 and not need_file):
+                if files and self.n_errors:  # playlist : un element supprime / prive a ete saute
+                    self.log(f"  {self.n_errors} element(s) indisponible(s) ignore(s) (supprime, prive ou bloque)", "dim")
                 return True
-            if not (extra and "cookie" in e.lower()):  # navigateur absent : garder l'erreur utile
+            if not (extra and re.search(r"cookie|dpapi|decrypt|browser|keyring", e, re.I)):  # garder l'erreur utile
                 err = e or err
         if not quiet:
             self.log("  ECHEC " + (label or url) + "\n    " + humanize(err), "err")
@@ -405,8 +410,14 @@ class Engine:
 
 def humanize(err):
     e = err.lower()
+    if "no video formats" in e or "there is no video" in e:
+        return "Ce lien ne contient ni video ni son (publication avec seulement des photos)."
     if "private" in e or "login" in e or "cookies" in e or "sign in" in e:
-        return ("Contenu prive ou reserve aux comptes connectes. Connecte-toi au site dans Firefox ou Edge "
+        nav = "Safari, Chrome ou Firefox" if MAC else "Firefox ou Edge"
+        if "not a bot" in e or "confirm you" in e:
+            return (f"Le site demande de verifier que tu n'es pas un robot. Ouvre-le une fois dans {nav} "
+                    "(connecte-toi si besoin) puis relance : l'appli reutilise automatiquement ta session.")
+        return (f"Contenu prive ou reserve aux comptes connectes. Connecte-toi au site dans {nav} "
                 "puis relance (l'appli reutilise automatiquement ta session).")
     if "not available" in e or "removed" in e or "unavailable" in e:
         return "La video/le son n'est pas disponible (supprime, bloque dans ton pays ou prive)."
