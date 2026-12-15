@@ -1,6 +1,6 @@
 ; Installateur du Telechargeur (Inno Setup 6). Fabrique par fabriquer_setup.bat.
 #define AppName "Telechargeur"
-#define AppVersion "2.1"
+#define AppVersion "2.2"
 
 [Setup]
 AppId={{6C1B7E2A-4F3D-4C1B-9A57-7E1C0B5D2A91}

@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-APP_VERSION = "2.1"
+APP_VERSION = "2.2"
 WIN = os.name == "nt"
 MAC = sys.platform == "darwin"
 EXE = ".exe" if WIN else ""
