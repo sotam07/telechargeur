@@ -39,7 +39,7 @@ def probe(f):
     return {"dur": float(d.get("format", {}).get("duration") or 0), "video": v[0] if v else None, "audio": a[0] if a else None}
 
 
-def check(fmt, f, info):
+def check(fmt, f, info, music=False):
     """Renvoie None si le fichier est bon, sinon la raison."""
     ext = Path(f).suffix.lower().lstrip(".")
     if not info:
@@ -48,6 +48,8 @@ def check(fmt, f, info):
         return f"duree trop courte ({info['dur']:.1f} s)"
     if not info["audio"]:
         return "pas de son"
+    if music and 29 <= info["dur"] <= 31:
+        return "extrait de 30 s seulement"
     if fmt in ("wav", "mp3"):
         if ext != fmt:
             return f"extension .{ext} au lieu de .{fmt}"
@@ -96,7 +98,7 @@ def main():
         files, problems = [], []
         for f in e.files:
             info = probe(f)
-            bad = check(l["f"], f, info)
+            bad = check(l["f"], f, info, l["p"] in ("SoundCloud", "Spotify", "Apple Music"))
             v = info.get("video") if info else None
             files.append({"nom": Path(f).name, "duree": round(info.get("dur", 0)) if info else 0,
                           "video": f"{v['width']}x{v['height']} {v['codec_name']}" if v else "",

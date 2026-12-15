@@ -155,6 +155,22 @@ def env():
     return e
 
 
+def soundcloud_meta(url):
+    """(artiste, titre, complet) d'un son SoundCloud, meme protege (DRM).
+    complet = False si SoundCloud ne donne rien ou seulement l'extrait de 30 s."""
+    try:
+        r = subprocess.run([str(YTDLP), "--ignore-config", "--encoding", "utf-8", "--ignore-no-formats-error",
+                            "--skip-download", "--no-playlist", "--print", "%(artist,uploader)s\t%(track,title)s\t%(formats.:.format_id)s", "--", url],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", env=env(),
+                           creationflags=NO_WINDOW, timeout=60)
+        line = [l for l in r.stdout.splitlines() if "\t" in l][-1]
+        artist, title, fmts = line.split("\t", 2)
+        full = any("preview" not in f for f in re.findall(r"'([^']+)'", fmts))
+        return (artist.strip(), title.strip(), full) if title.strip() and title != "NA" else None
+    except (OSError, IndexError, subprocess.SubprocessError):
+        return None
+
+
 # ---------------------------------------------------------------- Spotify
 def spotify_tracks(url):
     """Lit titre/artistes depuis la page publique 'embed' de Spotify.
@@ -317,6 +333,13 @@ class Engine:
         """1er essai normal, 2e essai (erreurs reseau passageres), puis si le site
         demande une connexion : essais avec la session de chaque navigateur."""
         # titre seul -> directement dans le dossier ; playlist / album -> sous-dossier a son nom
+        if "soundcloud.com" in url and "/sets/" not in url and not label:
+            # son de maison de disques : chiffre (DRM) ou extrait de 30 s seulement sur SoundCloud
+            # -> meme methode que Spotify, on prend la version officielle complete
+            meta = soundcloud_meta(url)
+            if meta and not meta[2]:
+                self.log("  Son protege / extrait de 30 s sur SoundCloud : recherche de la version complete...", "dim")
+                return self.from_ytmusic(meta[0], meta[1], fmt, out)
         tmpl = out_tmpl or "%(playlist_title|.).100B/%(title).180B.%(ext)s"
         base = self.base_args(fmt) + ["-P", out, "-o", tmpl] + (extra_args or [])
         attempts = [[], []] + [["--cookies-from-browser", b] for b in BROWSERS]
@@ -340,6 +363,15 @@ class Engine:
         if not quiet:
             self.log("  ECHEC " + (label or url) + "\n    " + humanize(err), "err")
         return False
+
+    def from_ytmusic(self, artist, title, fmt, dest):
+        """Recupere un titre (artiste + titre) sur YouTube Music, sinon recherche YouTube."""
+        name = safe_name(title if f"{artist.lower()} -" in title.lower() else f"{artist} - {title}")
+        q = urllib.parse.quote(f"{artist} {title}")
+        tmpl = name + ".%(ext)s"
+        return self.download(f"https://music.youtube.com/search?q={q}#songs", fmt, dest,
+                             ["--playlist-items", "1"], tmpl, label=name, need_file=True, quiet=True) or \
+            self.download(f"ytsearch1:{artist} - {title}", fmt, dest, None, tmpl, label=name, need_file=True)
 
     def convert(self, src, fmt, out):
         """Fichier video/audio du PC -> WAV ou MP3 (on garde la piste audio telle quelle,
@@ -398,12 +430,8 @@ class Engine:
             name = safe_name(f"{artist} - {title}")
             self.status(f"{service} : titre {n}/{len(tracks)}")
             self.item(name)
-            q = urllib.parse.quote(f"{artist} {title}")
-            tmpl = name + ".%(ext)s"
             # 1) YouTube Music (version officielle 'audio'), 2) recherche YouTube classique
-            if self.download(f"https://music.youtube.com/search?q={q}#songs", fmt, dest,
-                             ["--playlist-items", "1"], tmpl, label=name, need_file=True, quiet=True) or \
-               self.download(f"ytsearch1:{artist} - {title}", fmt, dest, None, tmpl, label=name, need_file=True):
+            if self.from_ytmusic(artist, title, fmt, dest):
                 ok += 1
         return ok == len(tracks)
 
