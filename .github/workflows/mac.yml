@@ -83,7 +83,7 @@ jobs:
         if: contains(github.event.head_commit.message, '[tests]')
         continue-on-error: true
         timeout-minutes: 75
-        run: python tests/run_links.py tests_out
+        run: python tests/run_links.py tests_out --links tests/a_tester.json
 
       - uses: actions/upload-artifact@v4
         if: contains(github.event.head_commit.message, '[tests]')

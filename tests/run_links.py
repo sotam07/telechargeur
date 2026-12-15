@@ -20,7 +20,8 @@ import core  # noqa: E402
 OUT = Path(sys.argv[1]).resolve()
 OUT.mkdir(parents=True, exist_ok=True)
 only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
-LINKS = [l for l in json.loads((ROOT / "tests" / "links.json").read_text(encoding="utf-8"))
+LFILE = Path(sys.argv[sys.argv.index("--links") + 1]) if "--links" in sys.argv else ROOT / "tests" / "links.json"
+LINKS = [l for l in json.loads(LFILE.read_text(encoding="utf-8"))
          if not only or l["p"] in only]
 PROBE = str(core.BIN / ("ffprobe" + core.EXE))
 QUAL = {"1080p": "1080p", "720p": "720p"}
